@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ironleaf</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121820; --panel-2: #18212c; --border: #22303f;
+    --text: #e6edf5; --muted: #8a9bb0; --accent: #34d399; --accent-2: #10b981;
+    --danger: #f87171; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, rgba(52,211,153,.12), transparent 60%), var(--bg);
+    color: var(--text); min-height: 100vh; padding-bottom: 110px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.2rem 1rem;
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5;
+    background: rgba(11,15,20,.92); backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.15rem; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), #059669); box-shadow: 0 6px 20px rgba(52,211,153,.35);
+  }
+  .stats { color: var(--muted); font-size: .85rem; text-align: right; }
+  main { max-width: 1000px; margin: 0 auto; padding: 1.2rem; }
+
+  .dropzone {
+    border: 2px dashed var(--border); border-radius: var(--radius); padding: 2rem 1rem;
+    text-align: center; cursor: pointer; background: var(--panel); transition: all .2s ease;
+  }
+  .dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--panel-2); }
+  .dropzone .icon { font-size: 2.2rem; }
+  .dropzone h3 { margin: .3rem 0; font-size: 1.05rem; }
+  .dropzone p { margin: 0; color: var(--muted); font-size: .9rem; }
+  #picker { display: none; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.2rem 0 1rem; }
+  .search, select {
+    padding: .65rem .9rem; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font-size: .95rem;
+  }
+  .search { flex: 1; min-width: 160px; }
+  .search:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .9rem; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .thumb {
+    height: 110px; display: grid; place-items: center; background: var(--panel-2);
+    font-size: 2.2rem; overflow: hidden;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .info { padding: .6rem .7rem; flex: 1; }
+  .name { font-weight: 600; font-size: .88rem; word-break: break-all; line-height: 1.3; }
+  .meta { color: var(--muted); font-size: .76rem; margin-top: .2rem; }
+  .actions { display: flex; border-top: 1px solid var(--border); }
+  .actions button, .actions a {
+    flex: 1; text-align: center; padding: .6rem .3rem; font-size: .82rem; cursor: pointer;
+    background: none; border: none; color: var(--text); text-decoration: none;
+  }
+  .actions button:active, .actions a:active { background: var(--panel-2); }
+  .actions .del { color: var(--danger); }
+  .empty { text-align: center; color: var(--muted); padding: 3rem 1rem; grid-column: 1 / -1; }
+
+  .save-bar {
+    position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); left: 50%;
+    transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem);
+    display: flex; gap: .7rem; align-items: center; padding: .5rem .5rem .5rem 1rem;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.5);
+  }
+  .save-bar span { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+  .btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #04130d;
+    border: none; padding: .7rem 1.1rem; border-radius: 999px; font-weight: 700;
+    cursor: pointer; font-size: .92rem; white-space: nowrap;
+  }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none;
+    align-items: center; justify-content: center; padding: 1rem; z-index: 10;
+  }
+  .modal.open { display: flex; }
+  .modal-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    max-width: 880px; width: 100%; max-height: 90vh; overflow: auto; padding: 1rem;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+  .modal-head b { word-break: break-all; }
+  .close { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: .35rem .8rem; cursor: pointer; }
+  .modal iframe { width: 100%; height: 70vh; border: none; border-radius: 10px; }
+  .modal img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; }
+
+  .toast {
+    position: fixed; top: 1rem; left: 50%; transform: translateX(-50%);
+    background: var(--panel-2); border: 1px solid var(--accent); padding: .7rem 1rem;
+    border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 20;
+    max-width: calc(100% - 2rem); text-align: center;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">🌿</div> Ironleaf</div>
+  <div class="stats" id="stats">0 files</div>
+</header>
+
+<main>
+  <div class="dropzone" id="dropzone">
+    <div class="icon">☁️</div>
+    <h3>Tap to add files</h3>
+    <p>Files are copied into this app. Deleting the originals on your phone won't remove them.</p>
+  </div>
+  <input type="file" id="picker" multiple>
+
+  <div class="toolbar">
+    <input class="search" id="search" placeholder="Search files...">
+    <select id="sort">
+      <option value="newest">Newest</option>
+      <option value="oldest">Oldest</option>
+      <option value="name">Name A–Z</option>
+      <option value="size">Largest</option>
+    </select>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="save-bar">
+  <span id="dirty">Up to date</span>
+  <button class="btn" id="saveBtn">💾 Save &amp; Download</button>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="modal-head"><b id="previewName"></b><button class="close" id="closeModal">Close</button></div>
+    <div id="previewBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- VAULT DATA: all your files live in this tag. Saving rewrites it. -->
+<script id="vault-data" type="application/json">[]</script>
+
+<script>
+  const vault = JSON.parse(document.getElementById('vault-data').textContent);
+  let dirty = false;
+
+  const $ = id => document.getElementById(id);
+  const grid = $('grid'), search = $('search'), sort = $('sort');
+
+  function markDirty() {
+    dirty = true;
+    $('dirty').textContent = 'Unsaved changes';
+    $('dirty').style.color = '#34d399';
+  }
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  function fmtSize(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(1) + ' MB';
+  }
+
+  function iconFor(type) {
+    if (type.startsWith('video/')) return '🎬';
+    if (type.startsWith('audio/')) return '🎵';
+    if (type === 'application/pdf') return '📕';
+    if (type.includes('zip') || type.includes('compressed')) return '🗜️';
+    if (type.startsWith('text/')) return '📄';
+    return '📁';
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  function readAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function addFiles(files) {
+    let count = 0;
+    for (const file of files) {
+      try {
+        const data = await readAsDataURL(file);
+        vault.push({
+          id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random()),
+          name: file.name,
+          type: file.type || 'application/octet-stream',
+          size: file.size,
+          added: Date.now(),
+          data
+        });
+        count++;
+      } catch (err) {
+        toast('Could not read ' + file.name);
+      }
+    }
+    if (count) {
+      markDirty();
+      render();
+      toast(`Added ${count} file${count > 1 ? 's' : ''}. Tap Save & Download when done.`);
+    }
+  }
+
+  function render() {
+    const q = search.value.trim().toLowerCase();
+    const s = sort.value;
+    const items = vault
+      .filter(f => f.name.toLowerCase().includes(q))
+      .sort((a, b) =>
+        s === 'newest' ? b.added - a.added :
+        s === 'oldest' ? a.added - b.added :
+        s === 'name' ? a.name.localeCompare(b.name) :
+        b.size - a.size);
+
+    const total = vault.reduce((n, f) => n + f.size, 0);
+    $('stats').textContent = `${vault.length} file${vault.length !== 1 ? 's' : ''} · ${fmtSize(total)}`;
+
+    grid.innerHTML = '';
+    if (!items.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = vault.length ? 'No matches.' : 'Your vault is empty. Add your first file above.';
+      grid.appendChild(e);
+      return;
+    }
+
+    items.forEach(f => {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'thumb';
+      if (f.type.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.src = f.data;
+        img.alt = '';
+        thumb.appendChild(img);
+      } else {
+        thumb.textContent = iconFor(f.type);
+      }
+
+      const info = document.createElement('div');
+      info.className = 'info';
+      info.innerHTML = `<div class="name">${escapeHtml(f.name)}</div>
+        <div class="meta">${fmtSize(f.size)} · ${new Date(f.added).toLocaleDateString()}</div>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      const viewBtn = document.createElement('button');
+      viewBtn.textContent = 'Preview';
+      viewBtn.onclick = () => preview(f);
+
+      const dl = document.createElement('a');
+      dl.href = f.data;
+      dl.download = f.name;
+      dl.textContent = 'Download';
+
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = 'Delete';
+      del.onclick = () => {
+        if (!confirm(`Delete ${f.name} from Ironleaf?`)) return;
+        const i = vault.indexOf(f);
+        if (i > -1) vault.splice(i, 1);
+        markDirty();
+        render();
+      };
+
+      actions.append(viewBtn, dl, del);
+      card.append(thumb, info, actions);
+      grid.appendChild(card);
+    });
+  }
+
+  function preview(f) {
+    $('previewName').textContent = f.name;
+    const body = $('previewBody');
+    body.innerHTML = '';
+    if (f.type.startsWith('image/')) {
+      const img = document.createElement('img');
+      img.src = f.data;
+      body.appendChild(img);
+    } else if (f.type === 'application/pdf' || f.type.startsWith('text/')) {
+      const frame = document.createElement('iframe');
+      frame.src = f.data;
+      body.appendChild(frame);
+    } else {
+      body.innerHTML = '<p style="color:var(--muted)">No preview for this file type. Use Download instead.</p>';
+    }
+    $('modal').classList.add('open');
+  }
+
+  $('closeModal').onclick = () => $('modal').classList.remove('open');
+  $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').classList.remove('open'); };
+
+  const dz = $('dropzone'), picker = $('picker');
+  dz.onclick = () => picker.click();
+  picker.onchange = e => { addFiles(e.target.files); picker.value = ''; };
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+  dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+
+  search.oninput = render;
+  sort.onchange = render;
+
+  // Save: writes the whole vault into this file and downloads the updated index.html
+  $('saveBtn').onclick = () => {
+    if (!vault.length && !confirm('Your vault is empty. Save anyway?')) return;
+    // Escape "<" so file contents can never break out of the script tag
+    $('vault-data').textContent = JSON.stringify(vault).replace(/</g, '\\u003c');
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    a.download = 'index.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    dirty = false;
+    $('dirty').textContent = 'Saved';
+    $('dirty').style.color = '#8a9bb0';
+    toast('Downloaded! Keep this new index.html. Back it up to Drive or email it to yourself.');
+  };
+
+  window.addEventListener('beforeunload', e => {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  render();
+</script>
+</body>
+</html>
